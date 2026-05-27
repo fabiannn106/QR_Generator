@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Studio Pro - Custom QR Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- qrcode.js for base generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #020617; /* Slate-950 */
+            color: #f8fafc;
+        }
+        
+        .type-tile, .style-tile {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            padding: 0.75rem 1rem;
+            border-radius: 9999px;
+            border-width: 1px;
+            background-color: #1e293b; /* Slate-800 */
+            border-color: #334155; /* Slate-700 */
+            color: #94a3b8; /* Slate-400 */
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        }
+        
+        .type-tile.active, .style-tile.active {
+            background-color: #3b82f6; /* Blue-500 */
+            color: white;
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+
+        .type-tile:hover:not(.active), .style-tile:hover:not(.active) {
+            background-color: #334155;
+            color: #f8fafc;
+        }
+
+        .icon-preset {
+            transition: all 0.2s;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+        .icon-preset.active {
+            border-color: #3b82f6;
+            background-color: #1e293b;
+        }
+
+        #qrcode canvas { display: none; } 
+        #finalCanvas { 
+            max-width: 100%; 
+            height: auto; 
+            background-color: transparent; 
+        }
+
+        /* Custom Scrollbar for the grid/body */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-extrabold text-white tracking-tight">QR Studio <span class="text-blue-500">Pro</span></h1>
+        </header>
+
+        <!-- Two-row Grid for Categories -->
+        <div class="mb-10">
+            <div id="typeGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-11 gap-3">
+                <button onclick="setType('url')" class="type-tile active" data-type="url">URL</button>
+                <button onclick="setType('event')" class="type-tile" data-type="event">Event</button>
+                <button onclick="setType('whatsapp')" class="type-tile" data-type="whatsapp">WhatsApp</button>
+                <button onclick="setType('crypto')" class="type-tile" data-type="crypto">Krypto</button>
+                <button onclick="setType('text')" class="type-tile" data-type="text">Text</button>
+                <button onclick="setType('vcard')" class="type-tile" data-type="vcard">vCard</button>
+                <button onclick="setType('wifi')" class="type-tile" data-type="wifi">WiFi</button>
+                <button onclick="setType('email')" class="type-tile" data-type="email">Mail</button>
+                <button onclick="setType('phone')" class="type-tile" data-type="phone">Anruf</button>
+                <button onclick="setType('sms')" class="type-tile" data-type="sms">SMS</button>
+                <button onclick="setType('location')" class="type-tile" data-type="location">Ort</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+            <!-- Left Panel: Data & Design -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- Inputs -->
+                <div class="bg-slate-900 p-6 rounded-[2rem] shadow-xl border border-slate-800">
+                    <h3 class="text-sm font-bold mb-6 flex items-center gap-2 text-slate-500 uppercase tracking-widest">
+                        1. Daten eingeben
+                    </h3>
+                    <div id="inputFields" class="space-y-4"></div>
+                </div>
+
+                <!-- Customization -->
+                <div class="bg-slate-900 p-6 rounded-[2rem] shadow-xl border border-slate-800">
+                    <h3 class="text-sm font-bold mb-6 flex items-center gap-2 text-slate-500 uppercase tracking-widest">
+                        2. Branding & Stil
+                    </h3>
+                    <div class="space-y-5">
+                        <!-- Design Types -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">QR-Design</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="setStyle('pure')" class="style-tile active" data-style="pure">Pur</button>
+                                <button onclick="setStyle('standard')" class="style-tile" data-style="standard">Standard</button>
+                                <button onclick="setStyle('premium')" class="style-tile" data-style="premium">Premium</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Vordefinierte Symbole</label>
+                            <div id="iconPresets" class="grid grid-cols-5 gap-2 mb-4">
+                                <!-- Presets populated by JS -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Eigenes Logo</label>
+                            <div class="flex items-center justify-center w-full">
+                                <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-slate-800 border-dashed rounded-2xl cursor-pointer bg-slate-950 hover:bg-slate-800 transition-colors">
+                                    <div class="flex flex-col items-center justify-center pt-2 pb-2">
+                                        <svg class="w-6 h-6 mb-2 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                                        <p class="text-[10px] text-slate-500">Upload</p>
+                                    </div>
+                                    <input type="file" id="logoUpload" accept="image/*" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Oder Text-Inlay</label>
+                            <input type="text" id="centerText" placeholder="Z.B: SCAN ME" class="w-full p-4 bg-slate-950 border border-slate-800 rounded-2xl focus:ring-2 focus:ring-blue-500 text-white outline-none transition-all font-bold text-center tracking-tighter placeholder:text-slate-700">
+                        </div>
+                    </div>
+                </div>
+
+                <button id="generateBtn" class="w-full bg-blue-600 text-white font-bold py-5 rounded-[2rem] hover:bg-blue-500 transition-all shadow-xl shadow-blue-900/20 active:scale-95">
+                    Code aktualisieren
+                </button>
+            </div>
+
+            <!-- Right Panel: Preview -->
+            <div class="lg:col-span-2 flex flex-col items-center justify-center bg-slate-900 p-8 md:p-16 rounded-[3rem] shadow-2xl border border-slate-800 min-h-[600px]">
+                <div id="qrcode" class="hidden"></div> 
+                <div id="canvasWrapper" class="relative w-full max-w-md aspect-square bg-white rounded-[2rem] p-4 shadow-2xl shadow-black/50 overflow-hidden">
+                    <canvas id="finalCanvas"></canvas>
+                    <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center text-slate-200 pointer-events-none">
+                         <svg xmlns="http://www.w3.org/2000/svg" class="text-slate-100" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><rect x="7" y="7" width="3" height="3"></rect><rect x="14" y="7" width="3" height="3"></rect><rect x="7" y="14" width="3" height="3"></rect><path d="M14 14h3v3h-3z"></path></svg>
+                         <p class="mt-6 font-semibold uppercase tracking-widest text-xs text-slate-400">Vorschau bereit</p>
+                    </div>
+                </div>
+
+                <div id="actions" class="mt-12 w-full max-w-xs hidden">
+                    <button id="downloadBtn" class="w-full flex items-center justify-center gap-3 bg-slate-100 text-slate-900 py-5 rounded-2xl hover:bg-white transition-all font-bold shadow-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        PNG Speichern
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentType = 'url';
+        let currentStyle = 'pure';
+        let customLogo = null;
+        let activeIconPreset = 'none';
+
+        const inputFields = document.getElementById('inputFields');
+        const finalCanvas = document.getElementById('finalCanvas');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+        const logoUpload = document.getElementById('logoUpload');
+        const centerText = document.getElementById('centerText');
+        const actions = document.getElementById('actions');
+        const emptyState = document.getElementById('emptyState');
+        const iconPresetsContainer = document.getElementById('iconPresets');
+
+        const ICON_PATHS = {
+            none: null,
+            wifi: "M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01",
+            link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+            mail: "M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M22 6l-10 7L2 6",
+            globe: "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z M2 12h20 M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z",
+            user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+            btc: "M6 4h10a5 5 0 0 1 0 10H6z M6 14h12a5 5 0 0 1 0 10H6z M9 2v22 M13 2v22",
+            whatsapp: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 1 1-7.6-11.4 8.38 8.38 0 0 1 3.8.9L21 3z",
+            phone: "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z",
+            msg: "M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 1 1-7.6-11.4 8.38 8.38 0 0 1 3.8.9L21 3z"
+        };
+
+        function initIconPresets() {
+            Object.keys(ICON_PATHS).forEach(key => {
+                const btn = document.createElement('div');
+                btn.className = "icon-preset p-2 bg-slate-950 rounded-xl flex items-center justify-center hover:bg-slate-800 transition-colors";
+                btn.innerHTML = key === 'none' 
+                    ? '<span class="text-[10px] text-slate-500 font-bold uppercase">Keines</span>'
+                    : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[key]}"></path></svg>`;
+                btn.onclick = () => {
+                    document.querySelectorAll('.icon-preset').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    activeIconPreset = key;
+                    if(key !== 'none') {
+                        customLogo = null;
+                        logoUpload.value = '';
+                        centerText.value = '';
+                    }
+                    generateQR();
+                };
+                if(key === 'none') btn.classList.add('active');
+                iconPresetsContainer.appendChild(btn);
+            });
+        }
+
+        const schemas = {
+            url: [{ label: 'Website URL', id: 'url', type: 'url', placeholder: 'https://beispiel.de' }],
+            event: [
+                { label: 'Event Titel', id: 'ev_title', type: 'text', placeholder: 'Party / Meeting' },
+                { label: 'Ort', id: 'ev_loc', type: 'text', placeholder: 'Berlin, Str. 1' },
+                { label: 'Beginn', id: 'ev_start', type: 'datetime-local' },
+                { label: 'Ende', id: 'ev_end', type: 'datetime-local' },
+                { label: 'Beschreibung', id: 'ev_desc', type: 'textarea' }
+            ],
+            whatsapp: [
+                { label: 'Telefonnummer', id: 'wa_num', type: 'tel', placeholder: '491761234567' },
+                { label: 'Vorausgefüllter Text', id: 'wa_msg', type: 'text', placeholder: 'Hallo, ich habe eine Frage...' }
+            ],
+            crypto: [
+                { label: 'Währung', id: 'cry_type', type: 'select', options: ['Bitcoin', 'Ethereum'] },
+                { label: 'Wallet Adresse', id: 'cry_addr', type: 'text', placeholder: '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa' }
+            ],
+            text: [{ label: 'Ihre Nachricht', id: 'text', type: 'textarea', placeholder: 'Schreiben Sie etwas...' }],
+            vcard: [
+                { label: 'Vorname', id: 'vc_first', type: 'text', placeholder: 'Max' },
+                { label: 'Nachname', id: 'vc_last', type: 'text', placeholder: 'Mustermann' },
+                { label: 'Telefon', id: 'vc_cell', type: 'tel', placeholder: '+49...' },
+                { label: 'E-Mail', id: 'vc_email', type: 'email', placeholder: 'max@muster.de' }
+            ],
+            wifi: [
+                { label: 'SSID (WLAN Name)', id: 'wifi_ssid', type: 'text', placeholder: 'Heimnetz' },
+                { label: 'Passwort', id: 'wifi_pass', type: 'text', placeholder: 'Schlüssel' },
+                { label: 'Sicherheit', id: 'wifi_enc', type: 'select', options: ['WPA', 'WEP', 'nopass'] }
+            ],
+            email: [
+                { label: 'An', id: 'email_to', type: 'email', placeholder: 'kontakt@web.de' },
+                { label: 'Betreff', id: 'email_subject', type: 'text' },
+                { label: 'Nachricht', id: 'email_body', type: 'textarea', placeholder: 'Schreiben Sie hier Ihre Nachricht...' }
+            ],
+            phone: [{ label: 'Telefonnummer', id: 'phone_num', type: 'tel' }],
+            sms: [
+                { label: 'Nummer', id: 'sms_num', type: 'tel' },
+                { label: 'Nachricht', id: 'sms_msg', type: 'text' }
+            ],
+            location: [
+                { label: 'Breite (Lat)', id: 'loc_lat', type: 'text', placeholder: '52.52' },
+                { label: 'Länge (Lng)', id: 'loc_lng', type: 'text', placeholder: '13.40' }
+            ]
+        };
+
+        function setType(type) {
+            currentType = type;
+            document.querySelectorAll('.type-tile').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.type === type);
+            });
+            renderFields();
+        }
+
+        function setStyle(style) {
+            currentStyle = style;
+            document.querySelectorAll('.style-tile').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.style === style);
+            });
+            
+            // Adjust UI wrapper to match style
+            if (style === 'pure') {
+                canvasWrapper.style.borderRadius = "0";
+                canvasWrapper.style.padding = "0";
+            } else {
+                canvasWrapper.style.borderRadius = "2rem";
+                canvasWrapper.style.padding = "1rem";
+            }
+            
+            generateQR();
+        }
+
+        function renderFields() {
+            const config = schemas[currentType];
+            inputFields.innerHTML = '';
+            config.forEach(field => {
+                const div = document.createElement('div');
+                div.className = "group";
+                div.innerHTML = `<label class="block text-[10px] font-bold text-slate-500 uppercase mb-1 ml-1">${field.label}</label>`;
+                let input;
+                const baseClass = "w-full p-4 bg-slate-950 border border-slate-800 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm font-medium text-white placeholder:text-slate-700";
+                if(field.type === 'textarea') {
+                    input = document.createElement('textarea');
+                    input.className = baseClass + " min-h-[80px]";
+                } else if(field.type === 'select') {
+                    input = document.createElement('select');
+                    input.className = baseClass;
+                    field.options.forEach(o => {
+                        const opt = document.createElement('option');
+                        opt.value = o; opt.innerText = o;
+                        input.appendChild(opt);
+                    });
+                } else {
+                    input = document.createElement('input');
+                    input.type = field.type;
+                    input.className = baseClass;
+                }
+                input.id = `input_${field.id}`;
+                if(field.placeholder) input.placeholder = field.placeholder;
+                div.appendChild(input);
+                inputFields.appendChild(div);
+            });
+        }
+
+        function formatVCalendarDate(dateStr) {
+            if(!dateStr) return '';
+            const d = new Date(dateStr);
+            return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+        }
+
+        function formatData() {
+            const val = (id) => document.getElementById(`input_${id}`)?.value || '';
+            switch(currentType) {
+                case 'url': return val('url');
+                case 'event':
+                    return `BEGIN:VEVENT\nSUMMARY:${val('ev_title')}\nLOCATION:${val('ev_loc')}\nDTSTART:${formatVCalendarDate(val('ev_start'))}\nDTEND:${formatVCalendarDate(val('ev_end'))}\nDESCRIPTION:${val('ev_desc')}\nEND:VEVENT`;
+                case 'whatsapp': 
+                    const num = val('wa_num').replace(/\D/g,'');
+                    return `https://wa.me/${num}?text=${encodeURIComponent(val('wa_msg'))}`;
+                case 'crypto':
+                    const prefix = val('cry_type') === 'Bitcoin' ? 'bitcoin:' : 'ethereum:';
+                    return prefix + val('cry_addr');
+                case 'text': return val('text');
+                case 'email': 
+                    let mailto = `mailto:${val('email_to')}?`;
+                    const params = [];
+                    if(val('email_subject')) params.push(`subject=${encodeURIComponent(val('email_subject'))}`);
+                    if(val('email_body')) params.push(`body=${encodeURIComponent(val('email_body'))}`);
+                    return mailto + params.join('&');
+                case 'phone': return `tel:${val('phone_num')}`;
+                case 'sms': return `smsto:${val('sms_num')}:${val('sms_msg')}`;
+                case 'wifi': return `WIFI:S:${val('wifi_ssid')};T:${val('wifi_enc')};P:${val('wifi_pass')};;`;
+                case 'location': return `geo:${val('loc_lat')},${val('loc_lng')}`;
+                case 'vcard': return `BEGIN:VCARD\nVERSION:3.0\nN:${val('vc_last')};${val('vc_first')}\nEMAIL:${val('vc_email')}\nTEL:${val('vc_cell')}\nEND:VCARD`;
+                default: return '';
+            }
+        }
+
+        async function generateQR() {
+            const text = formatData();
+            if(!text) return;
+
+            const qrEl = document.getElementById('qrcode');
+            qrEl.innerHTML = '';
+            
+            new QRCode(qrEl, {
+                text: text,
+                width: 1000,
+                height: 1000,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            setTimeout(() => {
+                const qrCanvas = qrEl.querySelector('canvas');
+                if (qrCanvas) drawPersonalizedQR(qrCanvas);
+            }, 100);
+        }
+
+        function drawPersonalizedQR(qrSourceCanvas) {
+            const ctx = finalCanvas.getContext('2d');
+            
+            // For 'pure' style, we want 0 padding and the canvas to be the QR size
+            const canvasSize = currentStyle === 'pure' ? 1000 : 1200;
+            finalCanvas.width = canvasSize;
+            finalCanvas.height = canvasSize;
+
+            ctx.clearRect(0, 0, canvasSize, canvasSize);
+
+            // Calculate QR dimensions
+            const qrSize = currentStyle === 'pure' ? canvasSize : 1000;
+            const offset = currentStyle === 'pure' ? 0 : (canvasSize - qrSize) / 2;
+
+            // Background / Frame Styles
+            if (currentStyle === 'standard') {
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, canvasSize, canvasSize);
+            } else if (currentStyle === 'premium') {
+                // Outer shadow simulation
+                ctx.shadowColor = "rgba(0,0,0,0.15)";
+                ctx.shadowBlur = 40;
+                ctx.shadowOffsetY = 20;
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.roundRect(40, 40, canvasSize - 80, canvasSize - 80, 100);
+                ctx.fill();
+                ctx.shadowColor = "transparent"; // Reset shadow
+            }
+
+            // Draw QR Code
+            ctx.drawImage(qrSourceCanvas, offset, offset, qrSize, qrSize);
+
+            const hasLogo = !!customLogo;
+            const hasPreset = activeIconPreset && activeIconPreset !== 'none';
+            const hasText = !!centerText.value;
+
+            if (hasLogo || hasPreset || hasText) {
+                const centerSize = qrSize * 0.22;
+                const pos = offset + (qrSize - centerSize) / 2;
+
+                // White buffer for inlay
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.roundRect(pos - 15, pos - 15, centerSize + 30, centerSize + 30, 60);
+                ctx.fill();
+
+                if (customLogo) {
+                    ctx.drawImage(customLogo, pos, pos, centerSize, centerSize);
+                } else if (hasPreset) {
+                    const p = new Path2D(ICON_PATHS[activeIconPreset]);
+                    ctx.save();
+                    ctx.translate(canvasSize/2, canvasSize/2);
+                    const scale = centerSize / 24 * 0.8; 
+                    ctx.scale(scale, scale);
+                    ctx.translate(-12, -12);
+                    ctx.strokeStyle = "#0f172a";
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = "round";
+                    ctx.lineJoin = "round";
+                    ctx.stroke(p);
+                    ctx.restore();
+                } else if (hasText) {
+                    const textStr = centerText.value.toUpperCase();
+                    ctx.fillStyle = "#0f172a";
+                    let fontSize = 85;
+                    const maxTextWidth = centerSize - 10;
+                    ctx.font = `bold ${fontSize}px Inter`;
+                    while (ctx.measureText(textStr).width > maxTextWidth && fontSize > 10) {
+                        fontSize -= 2;
+                        ctx.font = `bold ${fontSize}px Inter`;
+                    }
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(textStr, canvasSize/2, canvasSize/2);
+                }
+            }
+
+            emptyState.classList.add('hidden');
+            actions.classList.remove('hidden');
+        }
+
+        logoUpload.onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => { 
+                    customLogo = img; 
+                    activeIconPreset = 'none';
+                    document.querySelectorAll('.icon-preset').forEach(b => b.classList.remove('active'));
+                    document.querySelector('.icon-preset').classList.add('active');
+                    generateQR(); 
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+            centerText.value = '';
+        };
+
+        centerText.oninput = () => {
+            if(centerText.value) {
+                customLogo = null;
+                logoUpload.value = '';
+                activeIconPreset = 'none';
+                document.querySelectorAll('.icon-preset').forEach(b => b.classList.remove('active'));
+                document.querySelector('.icon-preset').classList.add('active');
+            }
+        };
+
+        document.getElementById('generateBtn').onclick = generateQR;
+
+        document.getElementById('downloadBtn').onclick = () => {
+            const link = document.createElement('a');
+            link.download = `qr-code-pro-${Date.now()}.png`;
+            link.href = finalCanvas.toDataURL('image/png');
+            link.click();
+        };
+
+        initIconPresets();
+        renderFields();
+    </script>
+</body>
+</html>
